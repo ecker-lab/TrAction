@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrAction: Action Recognition with Sparse Trajectories</title>
+  <meta name="description" content="TrAction recognizes actions from sparse 2.5D point trajectories alone. NeurIPS 2026. Jan F. Meier, Felix B. Müller, Alexander Ecker, Timo Lüddecke.">
+
+  <!-- Social previews. The URLs assume the site is served from ecker-lab/TrAction (docs/ folder) at
+       https://ecker-lab.github.io/TrAction/. Update them if the site lives elsewhere. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="TrAction: Action Recognition with Sparse Trajectories">
+  <meta property="og:description" content="Action recognition from sparse 2.5D point trajectories, complementary to RGB video models. NeurIPS 2026.">
+  <meta property="og:url" content="https://ecker-lab.github.io/TrAction/">
+  <meta property="og:image" content="https://ecker-lab.github.io/TrAction/static/images/og_image.png">
+  <meta property="og:image:width" content="960">
+  <meta property="og:image:height" content="768">
+  <meta property="og:image:alt" content="TrAction: video to 2.5D trajectories to Trajectory Transformer to action class">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="static/images/favicon.svg" type="image/svg+xml">
+
+  <link rel="preload" href="static/fonts/lato-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="static/fonts/lato-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#abstract">Skip to abstract</a>
+
+  <nav class="toc" aria-label="Contents">
+    <p class="toc-title">Contents</p>
+    <ol>
+      <li><a href="#top">Overview</a></li>
+      <li><a href="#abstract">Abstract</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#attention">Attention</a></li>
+      <li><a href="#complementarity">Complementarity</a></li>
+      <li><a href="#ablations">Ablations</a></li>
+      <li><a href="#limitations">Limitations</a></li>
+      <li><a href="#bibtex">BibTeX</a></li>
+    </ol>
+  </nav>
+
+  <header class="masthead" id="top">
+    <h1 class="wordmark"><span class="tr">Tr</span>Action<span class="subtitle">Action Recognition with Sparse Trajectories</span></h1>
+
+    <canvas class="walker" id="walker" aria-hidden="true"></canvas>
+
+    <ul class="authors">
+      <!-- To link an author, wrap the name: <a href="https://...">Jan F. Meier</a> -->
+      <li>Jan F. Meier<sup>1</sup></li>
+      <li>Felix B. Müller<sup>1</sup></li>
+      <li>Alexander Ecker<sup>1,2</sup></li>
+      <li>Timo Lüddecke<sup>1</sup></li>
+    </ul>
+    <ul class="affiliations">
+      <li><sup>1</sup>Institute of Computer Science and Campus Institute Data Science, University of Göttingen</li>
+      <li><sup>2</sup>Max Planck Institute for Dynamics and Self-Organization, Göttingen</li>
+    </ul>
+    <p class="venue">NeurIPS 2026</p>
+
+    <ul class="links">
+      <li>
+        <a class="btn" href="https://openreview.net/pdf?id=BiWI5m66G8">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>
+          Paper
+        </a>
+      </li>
+      <li>
+        <a class="btn" href="https://neurips.cc/virtual/2026/poster/154691">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h4v6H7zM14 9h3M14 12h3M14 15h3"/></svg>
+          Poster
+        </a>
+      </li>
+      <li>
+        <a class="btn" href="https://github.com/ecker-lab/TrAction">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>
+          Code
+        </a>
+      </li>
+    </ul>
+  </header>
+
+  <main>
+    <!-- Hero: Figure 1 as a quiz -->
+    <section class="quiz" aria-labelledby="quiz-title">
+      <h2 class="quiz-question" id="quiz-title">Which action is shown?</h2>
+      <p class="quiz-hint">Each panel shows a few hundred point trajectories tracked through a Something-Something v2 clip.</p>
+
+      <div class="quiz-panels">
+        <figure class="quiz-panel" data-answer="3">
+          <div class="quiz-media" data-clip="A">
+            <img src="static/images/quiz_A.webp" width="400" height="262" alt="Panel A: point trajectories that mostly run vertically.">
+            <span class="quiz-letter" aria-hidden="true">A</span>
+          </div>
+          <figcaption>
+            <div class="guesses" role="group" aria-label="Your guess for panel A">
+              <span class="guesses-label">Panel A is</span>
+              <button class="guess" type="button" data-choice="1" aria-pressed="false">1</button>
+              <button class="guess" type="button" data-choice="2" aria-pressed="false">2</button>
+              <button class="guess" type="button" data-choice="3" aria-pressed="false">3</button>
+            </div>
+            <p class="quiz-feedback" aria-live="polite"></p>
+          </figcaption>
+        </figure>
+        <figure class="quiz-panel" data-answer="1">
+          <div class="quiz-media" data-clip="B">
+            <img src="static/images/quiz_B.webp" width="400" height="262" alt="Panel B: two groups of trajectories with different motion directions.">
+            <span class="quiz-letter" aria-hidden="true">B</span>
+          </div>
+          <figcaption>
+            <div class="guesses" role="group" aria-label="Your guess for panel B">
+              <span class="guesses-label">Panel B is</span>
+              <button class="guess" type="button" data-choice="1" aria-pressed="false">1</button>
+              <button class="guess" type="button" data-choice="2" aria-pressed="false">2</button>
+              <button class="guess" type="button" data-choice="3" aria-pressed="false">3</button>
+            </div>
+            <p class="quiz-feedback" aria-live="polite"></p>
+          </figcaption>
+        </figure>
+        <figure class="quiz-panel" data-answer="2">
+          <div class="quiz-media" data-clip="C">
+            <img src="static/images/quiz_C.webp" width="400" height="262" alt="Panel C: a dense block of trajectories whose colors alternate along each track.">
+            <span class="quiz-letter" aria-hidden="true">C</span>
+          </div>
+          <figcaption>
+            <div class="guesses" role="group" aria-label="Your guess for panel C">
+              <span class="guesses-label">Panel C is</span>
+              <button class="guess" type="button" data-choice="1" aria-pressed="false">1</button>
+              <button class="guess" type="button" data-choice="2" aria-pressed="false">2</button>
+              <button class="guess" type="button" data-choice="3" aria-pressed="false">3</button>
+            </div>
+            <p class="quiz-feedback" aria-live="polite"></p>
+          </figcaption>
+        </figure>
+      </div>
+
+      <ol class="quiz-options">
+        <li><span class="num">1</span>Tearing [something] into two pieces</li>
+        <li><span class="num">2</span>Rolling [something] on a flat surface</li>
+        <li><span class="num">3</span>Moving [something] up</li>
+      </ol>
+
+      <div class="quiz-foot">
+        <span class="quiz-legend"><img src="static/images/motion_wheel.png" width="96" height="95" alt="">Color shows motion direction</span>
+        <button class="reveal" id="quiz-reveal" type="button">Show answers</button>
+      </div>
+    </section>
+
+    <!-- Abstract -->
+    <section class="section panel abstract" id="abstract">
+      <h2>Abstract</h2>
+      <p class="narrow">Modern action recognition models operate on memory- and compute-intensive dense RGB video volumes and frequently exploit appearance and background shortcuts, for example, predicting actions from objects or scenes instead of characteristic motion. We investigate an alternative input modality that is compact and largely free of such biases by construction: sparse point trajectories. To this end, we lift trajectories from an off-the-shelf point tracker to 2.5D using monocular depth and develop a simple transformer that encodes each trajectory as a single token. We further introduce a masked-trajectory pretraining that improves downstream accuracy by around 5 points. Operating on a fraction of the input size, our method reaches 45% top-1 on Something-Something v2 and 54% on EPIC-Kitchens-100. Diagnostic benchmarks reveal two structural properties of the modality: trajectory features retain little appearance information, and they distinguish actions from their time-reversed counterparts better than V-JEPA. Consistent with these properties, trajectory features are complementary to state-of-the-art appearance-based features: fusing our pretrained model with DINOv2 and V-JEPA 2 improves top-1 accuracy on Something-Something v2 by 7.4 and 2.2 points, respectively.</p>
+    </section>
+
+    <!-- Method -->
+    <section class="section" id="method">
+      <h2>Method</h2>
+      <figure class="figure method-fig">
+        <div class="scroll-x">
+        <img src="static/images/overview.svg" width="1740" height="666" alt="TrAction pipeline. A: CoTracker3 tracks points through the video and Video Depth Anything adds depth, giving 2.5D trajectories. B: each trajectory is flattened and embedded by an MLP into one token; with a cls token, the tokens pass through N self-attention layers and a linear head predicts the action class. C: for pretraining, an encoder sees the unmasked trajectories and a decoder reconstructs the masked ones with an MAE loss.">
+        </div>
+        <figcaption><span class="label">Figure 2:</span> <strong>Trajectories for action recognition (TrAction) overview.</strong> We extract 2.5D trajectories using CoTracker3 and Video Depth Anything (A). Our trajectory transformer encodes each trajectory as a single token (B). Our model is pretrained with a self-supervised masked autoencoding objective (C) before being finetuned for action recognition.</figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li>
+          <h3><span class="step-key">A</span>Trajectory extraction</h3>
+          <p>We query 2,500 points at random positions in space and time. CoTracker3 tracks each one forward and backward through the whole clip, and Video Depth Anything adds a depth value per frame. Each trajectory becomes a sequence of (u, v, depth, visibility).</p>
+        </li>
+        <li>
+          <h3><span class="step-key">B</span>Model architecture</h3>
+          <p>An MLP embeds each entire trajectory into a single token, so sequence length does not grow with clip length. A 3D positional encoding of the starting point is added, and a six-layer transformer (under 8M parameters) predicts the action from the [cls] token.</p>
+        </li>
+        <li>
+          <h3><span class="step-key">C</span>Self-supervised pretraining</h3>
+          <p>We mask a fraction of the trajectory tokens and train a lightweight decoder to reconstruct their full motion from the visible ones. This masked-trajectory pretraining improves top-1 accuracy by about 5 points on both SSv2 and EPIC-Kitchens-100.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Results (paper Section 5.1) -->
+    <section class="section panel" id="results">
+      <h2>Trajectories as a modality for action recognition</h2>
+
+      <ul class="facts">
+        <li><span class="fact-value">45.2<span class="unit">%</span></span><span class="fact-label">top-1 on Something-Something v2 from trajectories only</span></li>
+        <li><span class="fact-value">54.0<span class="unit">%</span></span><span class="fact-label">verb top-1 on EPIC-Kitchens-100 from trajectories only</span></li>
+        <li><span class="fact-value gain-value">+7.4</span><span class="fact-label">SSv2 points when fused with DINOv2&#8209;B</span></li>
+        <li><span class="fact-value gain-value">+2.2</span><span class="fact-label">SSv2 points when fused with V&#8209;JEPA&nbsp;2&#8209;L</span></li>
+      </ul>
+
+      <div class="narrow">
+        <h3>Trajectory-only action recognition works surprisingly well</h3>
+        <p>With little appearance information, trajectories perform well on motion-driven datasets and drop when appearance matters. They outperform optical flow on SSv2 (45.2 vs. 38.1), while the effect is less pronounced on EK100 (54.0 vs. 53.7), where kitchen verbs are often tied to specific tools. Trajectories alone remain below dense multi-frame vision models, as appearance still provides a valuable signal. On the appearance-biased K400, this gap grows.</p>
+
+        <h3>Our trajectory model consistently complements vision models</h3>
+        <p>Fusing our trajectory encoder with image and video models via late fusion yields consistent gains on both SSv2 and EK100. Most notably, fusion improves V-JEPA 2-L by +2.2 on SSv2 and +1.1 on EK100, suggesting that sparse trajectories carry a recognition signal not fully captured by dense video and image encoders. Gains are most pronounced for image models, which are less able to capture motion themselves.</p>
+      </div>
+
+      <figure class="figure figure-wide">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr class="axis-row">
+                <th scope="col" colspan="2"></th>
+                <th scope="col" colspan="6"><span class="motion-axis"><span>motion-driven ←</span><span>→ appearance-driven</span></span></th>
+              </tr>
+              <tr class="super">
+                <th scope="col"></th><th scope="col"></th>
+                <th scope="colgroup" colspan="2">SSv2</th>
+                <th scope="colgroup" colspan="2">EK100</th>
+                <th scope="colgroup" colspan="2">K400</th>
+              </tr>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col">Input size</th>
+                <th scope="col" class="sep">base</th><th scope="col">+ Ours</th>
+                <th scope="col" class="sep">base</th><th scope="col">+ Ours</th>
+                <th scope="col" class="sep">base</th><th scope="col">+ Ours</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group"><th colspan="8" scope="rowgroup">Non-RGB</th></tr>
+              <tr class="ours"><td>Ours</td><td>32×2500×4 = 0.3M</td><td class="sep">45.2<span class="std">±0.20</span></td><td></td><td class="sep">54.0<span class="std">±0.52</span></td><td></td><td class="sep">33.3<span class="std">±0.15</span></td><td></td></tr>
+              <tr><td>I3D (flow-only)</td><td>16×224²×2 = 1.6M</td><td class="sep">38.1<span class="std">±0.27</span></td><td></td><td class="sep">53.7<span class="std">±0.45</span></td><td></td><td class="sep">63.4<sup>*</sup></td><td></td></tr>
+
+              <tr class="group"><th colspan="8" scope="rowgroup">Image models</th></tr>
+              <tr><td>DINOv2-B<sup>†</sup></td><td>1×224²×3 = 0.2M</td><td class="sep">30.9<span class="std">±0.12</span></td><td>55.3<span class="std">±0.15</span><span class="gain">+24.4</span></td><td class="sep">44.6<span class="std">±0.52</span></td><td>58.4<span class="std">±0.51</span><span class="gain">+13.8</span></td><td class="sep">66.6<span class="std">±0.14</span></td><td>68.0<span class="std">±0.11</span><span class="gain">+1.4</span></td></tr>
+              <tr><td>DINOv2-B</td><td>16×224²×3 = 2.4M</td><td class="sep">53.9<span class="std">±0.38</span></td><td>61.3<span class="std">±0.18</span><span class="gain">+7.4</span></td><td class="sep">58.9<span class="std">±0.41</span></td><td>63.0<span class="std">±0.19</span><span class="gain">+4.1</span></td><td class="sep">73.4<span class="std">±0.11</span></td><td>73.9<span class="std">±0.10</span><span class="gain">+0.5</span></td></tr>
+              <tr><td>SigLIP 2-B</td><td>16×224²×3 = 2.4M</td><td class="sep">51.7<span class="std">±0.31</span></td><td>60.5<span class="std">±0.17</span><span class="gain">+8.8</span></td><td class="sep">56.2<span class="std">±0.24</span></td><td>61.9<span class="std">±0.27</span><span class="gain">+5.7</span></td><td class="sep">73.7<span class="std">±0.10</span></td><td>74.5<span class="std">±0.12</span><span class="gain">+0.8</span></td></tr>
+
+              <tr class="group"><th colspan="8" scope="rowgroup">Video models</th></tr>
+              <tr><td>VideoPrism-B</td><td>16×288²×3 = 4.0M</td><td class="sep">60.2<span class="std">±0.14</span></td><td>63.6<span class="std">±0.16</span><span class="gain">+3.4</span></td><td class="sep">63.1<span class="std">±0.43</span></td><td>64.9<span class="std">±0.20</span><span class="gain">+1.8</span></td><td class="sep">76.6<span class="std">±0.10</span></td><td class="best">77.1<span class="std">±0.03</span><span class="gain">+0.5</span></td></tr>
+              <tr><td>V-JEPA 2-L</td><td>16×256²×3 = 3.1M</td><td class="sep">66.0<span class="std">±0.25</span></td><td class="best">68.2<span class="std">±0.16</span><span class="gain">+2.2</span></td><td class="sep">67.4<span class="std">±0.22</span></td><td class="best">68.5<span class="std">±0.22</span><span class="gain">+1.1</span></td><td class="sep">73.0<span class="std">±0.11</span></td><td>73.7<span class="std">±0.16</span><span class="gain">+0.7</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figcaption><span class="label">Table 1:</span> <strong>Trajectory-only recognition and complementarity with vision models.</strong> Top-1 accuracy (mean ± std) over 5 runs on SSv2, EK100, and K400. “+ Ours” columns fuse the appearance backbone with our trajectory model via late fusion. We do not use test-time augmentations. EK100 results are on the validation set, SSv2 and K400 on the test set. <sup>*</sup>Result from I3D, includes test-time augmentations and longer sequences. <sup>†</sup>Single center frame only.</figcaption>
+      </figure>
+
+      <div class="narrow">
+        <h3>Not all classes benefit equally from trajectories</h3>
+        <p>Classes involving distinct motion patterns often benefit substantially, while classes whose label depends on object identity or scene context do not benefit or even lose accuracy. On DINOv2, trajectories primarily contribute camera motion; on V-JEPA 2, which likely encodes camera motion reasonably well, the gains are smaller and mostly affect object motions.</p>
+      </div>
+
+      <figure class="figure figure-wide">
+        <div class="pair rows-3">
+          <div>
+            <div class="bar-legend" aria-hidden="true"></div>
+            <div class="table-wrap bar-chart">
+              <table>
+                <thead><tr><th scope="col">Class</th><th scope="col" class="scale"><span class="ticks" aria-hidden="true"><span style="--t:0">0</span><span style="--t:25">25</span><span style="--t:50">50</span><span style="--t:75">75</span><span style="--t:100">100</span></span></th><th scope="col">Top-1 (%)</th></tr></thead>
+                <tbody>
+                <tr class="group"><th colspan="3" scope="rowgroup">Best 10 classes</th></tr>
+                <tr><td>turn cam right</td><td class="bar"><span class="track"><span class="b b-best" style="--v:99"></span></span></td><td>99</td></tr>
+                <tr><td>turn cam left</td><td class="bar"><span class="track"><span class="b b-best" style="--v:98"></span></span></td><td>98</td></tr>
+                <tr><td>approach sth w/ cam</td><td class="bar"><span class="track"><span class="b b-best" style="--v:94"></span></span></td><td>94</td></tr>
+                <tr><td>move away w/ cam</td><td class="bar"><span class="track"><span class="b b-best" style="--v:90"></span></span></td><td>90</td></tr>
+                <tr><td>turn cam down</td><td class="bar"><span class="track"><span class="b b-best" style="--v:87"></span></span></td><td>87</td></tr>
+                <tr><td>pull sth R→L</td><td class="bar"><span class="track"><span class="b b-best" style="--v:82"></span></span></td><td>82</td></tr>
+                <tr><td>move sth apart</td><td class="bar"><span class="track"><span class="b b-best" style="--v:82"></span></span></td><td>82</td></tr>
+                <tr><td>turn cam up</td><td class="bar"><span class="track"><span class="b b-best" style="--v:82"></span></span></td><td>82</td></tr>
+                <tr><td>move sth away from cam</td><td class="bar"><span class="track"><span class="b b-best" style="--v:80"></span></span></td><td>80</td></tr>
+                <tr><td>flip sth upside down</td><td class="bar"><span class="track"><span class="b b-best" style="--v:80"></span></span></td><td>80</td></tr>
+                <tr class="group"><th colspan="3" scope="rowgroup">Worst 10 classes</th></tr>
+                <tr><td>poke hole in sth soft</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:9.4"></span></span></td><td>9.4</td></tr>
+                <tr><td>sth collides, both halt</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:8.8"></span></span></td><td>8.8</td></tr>
+                <tr><td>push, it spins</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:8.3"></span></span></td><td>8.3</td></tr>
+                <tr><td>take sth from somewhere</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:7.8"></span></span></td><td>7.8</td></tr>
+                <tr><td>pretend spread air</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:7.4"></span></span></td><td>7.4</td></tr>
+                <tr><td>spill sth on sth</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:7.3"></span></span></td><td>7.3</td></tr>
+                <tr><td>push sth on sth</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:5.9"></span></span></td><td>5.9</td></tr>
+                <tr><td>pull sth out of sth</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:4.8"></span></span></td><td>4.8</td></tr>
+                <tr><td>spill sth next to sth</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:3.3"></span></span></td><td>3.3</td></tr>
+                <tr><td>try-fail twist sth</td><td class="bar"><span class="track"><span class="b b-worst" style="--v:2.7"></span></span></td><td>2.7</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="subcaption">(a) <strong>Best and worst performing classes for trajectories only.</strong> Trajectories perform well on motion-only classes, but struggle when appearance information is needed.</p>
+          </div>
+          <div>
+            <div class="bar-legend"><span><i class="sw sw-base"></i>Vision model</span><span><i class="sw sw-gain"></i>+ Trajectories</span></div>
+            <div class="table-wrap bar-chart">
+              <table>
+                <thead><tr><th scope="col">Class</th><th scope="col" class="scale"><span class="ticks" aria-hidden="true"><span style="--t:0">0</span><span style="--t:25">25</span><span style="--t:50">50</span><span style="--t:75">75</span><span style="--t:100">100</span></span></th><th scope="col">Gain</th></tr></thead>
+                <tbody>
+                <tr class="group"><th colspan="3" scope="rowgroup">DINOv2</th></tr>
+                <tr title="DINOv2 46% → 99% with trajectories"><td>turn cam right</td><td class="bar"><span class="track"><span class="b b-base" style="--v:45.68"></span><span class="b b-gain" style="--v:53.08"></span></span><span class="sr">DINOv2 46% → 99% with trajectories</span></td><td><span class="gain">+53</span></td></tr>
+                <tr title="DINOv2 38% → 84% with trajectories"><td>move away w/ cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:37.50"></span><span class="b b-gain" style="--v:46.59"></span></span><span class="sr">DINOv2 38% → 84% with trajectories</span></td><td><span class="gain">+47</span></td></tr>
+                <tr title="DINOv2 18% → 62% with trajectories"><td>move sth past each other</td><td class="bar"><span class="track"><span class="b b-base" style="--v:17.65"></span><span class="b b-gain" style="--v:44.12"></span></span><span class="sr">DINOv2 18% → 62% with trajectories</span></td><td><span class="gain">+44</span></td></tr>
+                <tr title="DINOv2 46% → 83% with trajectories"><td>turn cam up</td><td class="bar"><span class="track"><span class="b b-base" style="--v:45.84"></span><span class="b b-gain" style="--v:37.49"></span></span><span class="sr">DINOv2 46% → 83% with trajectories</span></td><td><span class="gain">+38</span></td></tr>
+                <tr title="DINOv2 48% → 81% with trajectories"><td>turn cam down</td><td class="bar"><span class="track"><span class="b b-base" style="--v:48.39"></span><span class="b b-gain" style="--v:32.25"></span></span><span class="sr">DINOv2 48% → 81% with trajectories</span></td><td><span class="gain">+32</span></td></tr>
+                <tr title="DINOv2 49% → 80% with trajectories"><td>move sth toward cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:48.65"></span><span class="b b-gain" style="--v:31.08"></span></span><span class="sr">DINOv2 49% → 80% with trajectories</span></td><td><span class="gain">+31</span></td></tr>
+                <tr title="DINOv2 55% → 86% with trajectories"><td>approach sth w/ cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:55.17"></span><span class="b b-gain" style="--v:31.04"></span></span><span class="sr">DINOv2 55% → 86% with trajectories</span></td><td><span class="gain">+31</span></td></tr>
+                <tr title="DINOv2 70% → 96% with trajectories"><td>turn cam left</td><td class="bar"><span class="track"><span class="b b-base" style="--v:70.00"></span><span class="b b-gain" style="--v:26.43"></span></span><span class="sr">DINOv2 70% → 96% with trajectories</span></td><td><span class="gain">+26</span></td></tr>
+                <tr title="DINOv2 25% → 50% with trajectories"><td>put sth on sth, falls</td><td class="bar"><span class="track"><span class="b b-base" style="--v:25.00"></span><span class="b b-gain" style="--v:25.00"></span></span><span class="sr">DINOv2 25% → 50% with trajectories</span></td><td><span class="gain">+25</span></td></tr>
+                <tr title="DINOv2 51% → 74% with trajectories"><td>put sth and sth on table</td><td class="bar"><span class="track"><span class="b b-base" style="--v:50.89"></span><span class="b b-gain" style="--v:23.21"></span></span><span class="sr">DINOv2 51% → 74% with trajectories</span></td><td><span class="gain">+23</span></td></tr>
+                <tr class="group"><th colspan="3" scope="rowgroup">V-JEPA 2</th></tr>
+                <tr title="V-JEPA 2 40% → 72% with trajectories"><td>pour sth, miss & spill</td><td class="bar"><span class="track"><span class="b b-base" style="--v:40.00"></span><span class="b b-gain" style="--v:32.50"></span></span><span class="sr">V-JEPA 2 40% → 72% with trajectories</span></td><td><span class="gain">+32</span></td></tr>
+                <tr title="V-JEPA 2 27% → 50% with trajectories"><td>poke, barely moves</td><td class="bar"><span class="track"><span class="b b-base" style="--v:26.71"></span><span class="b b-gain" style="--v:23.29"></span></span><span class="sr">V-JEPA 2 27% → 50% with trajectories</span></td><td><span class="gain">+23</span></td></tr>
+                <tr title="V-JEPA 2 46% → 64% with trajectories"><td>twist sth</td><td class="bar"><span class="track"><span class="b b-base" style="--v:46.08"></span><span class="b b-gain" style="--v:18.14"></span></span><span class="sr">V-JEPA 2 46% → 64% with trajectories</span></td><td><span class="gain">+18</span></td></tr>
+                <tr title="V-JEPA 2 74% → 91% with trajectories"><td>move away w/ cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:73.86"></span><span class="b b-gain" style="--v:17.05"></span></span><span class="sr">V-JEPA 2 74% → 91% with trajectories</span></td><td><span class="gain">+17</span></td></tr>
+                <tr title="V-JEPA 2 67% → 81% with trajectories"><td>push sth L→R</td><td class="bar"><span class="track"><span class="b b-base" style="--v:66.80"></span><span class="b b-gain" style="--v:14.40"></span></span><span class="sr">V-JEPA 2 67% → 81% with trajectories</span></td><td><span class="gain">+14</span></td></tr>
+                <tr title="V-JEPA 2 54% → 67% with trajectories"><td>push sth, almost falls</td><td class="bar"><span class="track"><span class="b b-base" style="--v:53.57"></span><span class="b b-gain" style="--v:13.78"></span></span><span class="sr">V-JEPA 2 54% → 67% with trajectories</span></td><td><span class="gain">+14</span></td></tr>
+                <tr title="V-JEPA 2 54% → 67% with trajectories"><td>put non-roll on slope</td><td class="bar"><span class="track"><span class="b b-base" style="--v:53.70"></span><span class="b b-gain" style="--v:12.97"></span></span><span class="sr">V-JEPA 2 54% → 67% with trajectories</span></td><td><span class="gain">+13</span></td></tr>
+                <tr title="V-JEPA 2 39% → 51% with trajectories"><td>pile sth up</td><td class="bar"><span class="track"><span class="b b-base" style="--v:38.51"></span><span class="b b-gain" style="--v:12.42"></span></span><span class="sr">V-JEPA 2 39% → 51% with trajectories</span></td><td><span class="gain">+12</span></td></tr>
+                <tr title="V-JEPA 2 80% → 92% with trajectories"><td>move sth toward cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:79.73"></span><span class="b b-gain" style="--v:12.16"></span></span><span class="sr">V-JEPA 2 80% → 92% with trajectories</span></td><td><span class="gain">+12</span></td></tr>
+                <tr title="V-JEPA 2 54% → 65% with trajectories"><td>show photo to cam</td><td class="bar"><span class="track"><span class="b b-base" style="--v:53.85"></span><span class="b b-gain" style="--v:11.54"></span></span><span class="sr">V-JEPA 2 54% → 65% with trajectories</span></td><td><span class="gain">+12</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="subcaption">(b) <strong>Largest performance gains when combining vision models with trajectories.</strong> Performance improvements over the vision model base are visualized as green bars on top.</p>
+          </div>
+        </div>
+        <figcaption><span class="label">Figure 3:</span> <strong>Class-wise performance on SSv2.</strong> (a) The trajectory-only model performs well on actions involving camera motion as well as directional classes. (b) Fusing both DINOv2 and V-JEPA 2 with our trajectory model leads to substantial gains. Classes with fewer than 25 samples are excluded and class labels are shortened.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Attention -->
+    <section class="section" id="attention">
+      <h2>Our model exhibits sensible attention patterns</h2>
+      <p class="narrow">The visualized head is highly selective: 90% of its attention falls on 5% of trajectories, clustered on the manipulated object rather than the moving hand or arm and tracking the object across frames. The remaining heads attend to different regions and motions. This qualitative view is illustrative; we do not draw quantitative claims from it.</p>
+
+      <div class="viewer-controls">
+        <div class="seg" role="group" aria-label="Example clip">
+          <button type="button" data-example="closer" aria-pressed="true">Moving X closer to Y</button>
+          <button type="button" data-example="bottle" aria-pressed="false">All heads</button>
+        </div>
+        <div class="seg" id="head-seg" role="group" aria-label="Attention head" hidden>
+          <button type="button" data-head="1" aria-pressed="true">Head 1</button>
+          <button type="button" data-head="2" aria-pressed="false">Head 2</button>
+          <button type="button" data-head="3" aria-pressed="false">Head 3</button>
+          <button type="button" data-head="4" aria-pressed="false">Head 4</button>
+        </div>
+      </div>
+
+      <figure class="figure">
+        <div class="scroll-x">
+        <img class="viewer-img" id="viewer-img" src="static/images/attention_example1.webp" width="2284" height="355" alt="Four frames of a 'moving X closer to Y' clip. The 25 trajectories with the highest [cls] attention cluster on the manipulated object.">
+        </div>
+        <figcaption class="viewer-note" id="viewer-note" aria-live="polite"><span class="label">Figure 4:</span> <strong>Last-layer [cls] attention overlay.</strong> Top-25 trajectories from one of four heads on a <em>moving X closer to Y</em> sequence. Color encodes attention weight, size scales with weight, alpha with trajectory visibility. The visualized head concentrates on the manipulated object; other heads attend to different regions and motions.</figcaption>
+      </figure>
+    </section>
+
+    <!-- Complementarity (paper Section 5.2) -->
+    <section class="section panel" id="complementarity">
+      <h2>Why the trajectory modality complements vision models</h2>
+      <p class="narrow">Two diagnostic benchmarks suggest that trajectories, by construction, possess an appearance invariance and a time-awareness that vision models acquire only partially, even at scale. Combining the two representations therefore adds structurally different information rather than compounding similar features.</p>
+
+      <figure class="figure figure-wide">
+        <div class="pair rows-4">
+          <div>
+            <h3 class="pair-title">Trajectories have low appearance bias</h3>
+            <p class="small">An ideal motion representation is sensitive to actions while being invariant to appearance. On IARD, identity is highly recoverable from all standard RGB-pretrained features. DisMo, explicitly trained to suppress appearance, comes close to the 20.0% random baseline (23.8%). Our model attains a comparable 27.3% without any disentanglement objective and with an order of magnitude less pretraining data.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Model</th><th scope="col">Pretrain.</th><th scope="col">Action</th><th scope="col">Identity</th></tr></thead>
+                <tbody>
+                  <tr class="dim"><td>Random</td><td>–</td><td>20.0</td><td>20.0</td></tr>
+                  <tr><td>DINOv2-B</td><td>LVD-142M</td><td>66.0</td><td>99.0</td></tr>
+                  <tr><td>VideoMAE-L</td><td>K400</td><td>73.4</td><td>99.1</td></tr>
+                  <tr><td>V-JEPA-L</td><td>VideoMix2M</td><td>82.0</td><td>96.2</td></tr>
+                  <tr class="dim"><td>DisMo-B</td><td>2.8M clips</td><td>90.7</td><td>23.8</td></tr>
+                  <tr class="ours"><td>Ours</td><td>K400, SSv2</td><td>76.6</td><td>27.3</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="subcaption">(a) <strong>Appearance-invariance.</strong> On IARD, identity is highly recoverable from RGB-pretrained features, whereas our trajectory model is, by design, considerably less sensitive to appearance. Baseline results are taken from DisMo; DINOv2 is evaluated by us.</p>
+          </div>
+          <div>
+            <h3 class="pair-title">Trajectories contain strong time-aware motion information</h3>
+            <p class="small">Some action classes have similar appearance, with the main difference being temporal direction, e.g., opening or closing a door. A model&rsquo;s ability to discriminate these chiral classes measures one aspect of its time-awareness. On Chirality in Action, our trajectory model surpasses state-of-the-art video models, using only point trajectories as a sparse signal that largely discards appearance.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col">Model</th><th scope="col">Pretrain.</th><th scope="col">SSv2</th></tr></thead>
+                <tbody>
+                  <tr class="dim"><td>Random</td><td>–</td><td>50.0</td></tr>
+                  <tr><td>DINOv2-S</td><td>LVD-142M</td><td>79.7</td></tr>
+                  <tr><td>SigLIP 2-B</td><td>WebLI</td><td>76.8</td></tr>
+                  <tr><td>VideoMAE-L</td><td>K400</td><td>85.7</td></tr>
+                  <tr><td>V-JEPA-L</td><td>VideoMix2M</td><td>85.4</td></tr>
+                  <tr class="ours"><td>Ours</td><td>K400, SSv2</td><td class="best">86.2</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="subcaption">(b) <strong>Time-reversal sensitivity.</strong> On Chirality in Action (SSv2 split), our model distinguishes forward from reverse actions better than large pretrained image and video models. Baseline results are taken from Chirality in Action.</p>
+          </div>
+        </div>
+        <figcaption><span class="label">Table 2:</span> <strong>Structural properties of the point trajectories as a modality.</strong></figcaption>
+      </figure>
+    </section>
+
+    <!-- Ablations (paper Section 5.3) -->
+    <section class="section" id="ablations">
+      <h2>Ablations</h2>
+
+      <div class="pair ablation-top rows-2">
+        <figure class="figure">
+          <img class="chart-img" src="static/images/ablation_frames_trajectories.svg" width="957" height="556" alt="Two line charts of SSv2 top-1 accuracy. Left: accuracy rises with the number of frames and saturates beyond 16; 2.5D trajectories stay well above 2D at every frame count. Right: accuracy grows with the number of trajectories, with small gains beyond 512.">
+          <figcaption><span class="label">Figure 5:</span> <strong>Effect of frames and trajectories on SSv2.</strong> Performance increases with more frames and saturates beyond 16. Increasing the number of trajectories helps consistently but gains are small beyond 512 trajectories. Results are reported on the SSv2 validation split.</figcaption>
+        </figure>
+        <figure class="figure">
+          <div class="table-wrap" style="margin-top:0">
+            <table>
+              <thead><tr><th scope="col">Model</th><th scope="col">Input size</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr><td>DINOv2-B</td><td>2.4M</td><td>54.4</td><td>58.9</td></tr>
+                <tr><td>&nbsp;&nbsp;<em>+ I3D</em></td><td>1.6M</td><td>61.3<span class="gain">+6.9</span></td><td class="best">64.2<span class="gain">+5.3</span></td></tr>
+                <tr class="ours"><td>&nbsp;&nbsp;<em>+ Ours</em></td><td>0.3M</td><td class="best">62.1<span class="gain">+7.7</span></td><td>63.0<span class="gain">+4.1</span></td></tr>
+                <tr><td>V-JEPA 2-L</td><td>3.1M</td><td>67.0</td><td>67.4</td></tr>
+                <tr><td>&nbsp;&nbsp;<em>+ I3D</em></td><td>1.6M</td><td>68.2<span class="gain">+1.2</span></td><td>68.3<span class="gain">+0.9</span></td></tr>
+                <tr class="ours"><td>&nbsp;&nbsp;<em>+ Ours</em></td><td>0.3M</td><td class="best">68.9<span class="gain">+1.9</span></td><td class="best">68.5<span class="gain">+1.1</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><span class="label">Table 3:</span> <strong>Comparison of trajectories (Ours) and optical flow (I3D) as complementary input to vision models.</strong> Trajectories excel on the motion-heavy SSv2 dataset and perform close to optical flow on EK100, despite being 5× smaller. Results are reported on the SSv2 and EK100 validation splits.</figcaption>
+        </figure>
+      </div>
+
+      <div class="pair ablation-text">
+        <div>
+          <h3 class="pair-title">Scaling behavior of frame and trajectory counts</h3>
+          <p>Frame-count gains saturate beyond 16 frames, indicating that coarse temporal sampling already captures most of the action-discriminative motion. Depth brings a substantial gain that is independent of the number of frames. Halving the trajectory count from 512 to 256 during training only costs 0.3 points, and even 16 trajectories achieve non-trivial performance (27.8%). A model trained on a fixed number of trajectories can take varying numbers at inference; the default configuration is <i>m</i><sub>train</sub>&nbsp;=&nbsp;512 and <i>m</i><sub>inf</sub>&nbsp;=&nbsp;2500.</p>
+        </div>
+        <div>
+          <h3 class="pair-title">Comparing point trajectories and optical flow as complementary modalities</h3>
+          <p>Optical flow is also designed to primarily capture motion, so we compare our model to I3D using the same late-fusion approach. Both modalities consistently complement vision models and perform comparably, despite I3D processing dense inputs 5× the size of point trajectories. Ours outperforms I3D on SSv2, while I3D performs better on EK100 when combined with DINOv2.</p>
+        </div>
+      </div>
+
+      <h3>Design choices</h3>
+      <figure class="figure figure-wide">
+        <figcaption class="caption-top"><span class="label">Table 4:</span> <strong>Ablation experiments.</strong> All models share the same backbone and training schedule. The default choice for our model is highlighted in gray <span class="swatch" aria-label="gray"></span>. Ablations (c)–(f) are performed without pretraining to rule out any influence of the pretraining strategy. Results are on the validation sets.</figcaption>
+        <div class="ablation-grid">
+          <div>
+            <p class="subcaption">(a) <strong>Pretraining dataset.</strong> Source dataset for MAE pretraining.</p>
+            <table>
+              <thead><tr><th scope="col">dataset</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr><td>no</td><td>40.9</td><td>49.4</td></tr>
+                <tr><td>K400</td><td class="best">45.8</td><td>53.9</td></tr>
+                <tr><td>SSv2</td><td>45.6</td><td>53.8</td></tr>
+                <tr class="default"><td>both</td><td class="best">45.8</td><td class="best">54.5</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p class="subcaption">(b) <strong>Masking ratio.</strong> During pretraining on K400.</p>
+            <table>
+              <thead><tr><th scope="col">masking ratio</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr><td>0.60</td><td>45.2</td><td class="best">54.1</td></tr>
+                <tr><td>0.75</td><td>45.6</td><td class="best">54.1</td></tr>
+                <tr class="default"><td>0.90</td><td class="best">45.8</td><td>53.9</td></tr>
+                <tr><td>0.95</td><td>45.1</td><td>52.6</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p class="subcaption">(c) <strong>Encoding of input trajectories.</strong></p>
+            <table>
+              <thead><tr><th scope="col">model</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr class="default"><td>base</td><td class="best">40.9</td><td class="best">49.4</td></tr>
+                <tr><td>w/o sine enc.</td><td>40.7</td><td>48.5</td></tr>
+                <tr><td>w/o pos enc.</td><td>38.4</td><td>48.1</td></tr>
+                <tr><td>rel. coords</td><td>32.0</td><td>42.1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p class="subcaption">(d) <strong>Modalities.</strong> Modality ablation. “base” is full model.</p>
+            <table>
+              <thead><tr><th scope="col">modality</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr class="default"><td>base</td><td class="best">40.9</td><td class="best">49.4</td></tr>
+                <tr><td>w/o depth</td><td>31.4</td><td>43.5</td></tr>
+                <tr><td>w/o visibility</td><td>39.3</td><td>48.6</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p class="subcaption">(e) <strong>Inference sampling.</strong> Trajectory selection at inference.</p>
+            <table>
+              <thead><tr><th scope="col">strategy</th><th scope="col">SSv2</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr><td>rand. 512</td><td>40.0</td><td>48.7</td></tr>
+                <tr><td>rand. 512×5</td><td>40.8</td><td>49.3</td></tr>
+                <tr class="default"><td>all</td><td class="best">40.9</td><td class="best">49.4</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <p class="subcaption">(f) <strong>Extraction models.</strong> Different point trackers and depth models.</p>
+            <table>
+              <thead><tr><th scope="col">tracker</th><th scope="col">depth</th><th scope="col">EK100</th></tr></thead>
+              <tbody>
+                <tr class="default"><td>CoTracker3</td><td>VDA-L</td><td>49.4</td></tr>
+                <tr><td>TAPNext++</td><td>VDA-L</td><td class="best">51.2</td></tr>
+                <tr><td>CoTracker3</td><td>VDA-S</td><td>47.9</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </figure>
+    </section>
+
+    <!-- Limitations (paper Section 5.4) -->
+    <section class="section panel" id="limitations">
+      <h2>Limitations</h2>
+      <div class="narrow">
+        <p>Our approach relies on frozen, pretrained point trackers and depth estimation models, whose failure modes and biases propagate downstream. In particular, point trackers degrade under rapid camera motion, motion blur, and abrupt scene cuts. While our trajectory model itself is lightweight, the extractors operate on dense video, making extraction computationally expensive. This is a one-time cost that is amortized over many training runs by caching the compact trajectories.</p>
+        <p>The trajectory representation has limitations of its own. First, it is not fully appearance-free: trajectories still encode object shape and body proportions to some extent, as the above-chance identity accuracy on IARD shows. Second, because query points are sampled uniformly at random, small but action-relevant regions, such as fingers or small objects, may be covered by only a few trajectories.</p>
+        <p>Our evaluation setting is also restricted. Since we use an offline point tracker and sample trajectories over the full clip, the method does not support online processing. Moreover, we evaluate only on trimmed clips with a fixed number of frames, leaving long videos and temporal action localization unexplored. Lastly, motion trajectories are only beneficial when motion is informative for the task. On benchmarks dominated by static scene appearance (e.g., Kinetics-400), trajectories alone perform considerably worse than appearance-based models.</p>
+      </div>
+    </section>
+
+    <!-- BibTeX -->
+    <section class="section narrow" id="bibtex">
+      <h2>BibTeX</h2>
+      <div class="bibtex">
+        <button class="copy" id="copy-bibtex" type="button">Copy</button>
+<pre id="bibtex-text">@inproceedings{
+meier2026traction,
+title={TrAction: Action Recognition with Sparse Trajectories},
+author={Jan Frederik Meier and Felix Benjamin Mueller and Alexander S. Ecker and Timo L{\"u}ddecke},
+booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+year={2026},
+url={https://openreview.net/forum?id=BiWI5m66G8}
+}</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="narrow">
+      <p>Funded by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation), Project-ID 454648639, SFB 1528. Computing time was provided on the supercomputer Emmy/Grete at NHR-Nord@Göttingen as part of the NHR infrastructure (project nib00021).</p>
+      <p>Contact: <a href="mailto:jan.meier@cs.uni-goettingen.de">jan.meier@cs.uni-goettingen.de</a></p>
+      <p>Header animation based on motion data from the CMU Graphics Lab Motion Capture Database (<a href="http://mocap.cs.cmu.edu">mocap.cs.cmu.edu</a>).</p>
+      <p>Example video frames and trajectories come from the Something-Something v2 dataset (<a href="https://arxiv.org/abs/1706.04261">Goyal et al., ICCV 2017</a>).</p>
+    </div>
+  </footer>
+
+  <script src="static/js/main.js"></script>
+  <script src="static/js/quiz-data.js"></script>
+  <script src="static/js/quiz-anim.js"></script>
+  <script src="static/js/walker-data.js"></script>
+  <script src="static/js/walker.js"></script>
+</body>
+</html>
