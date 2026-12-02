@@ -482,3 +482,24 @@ footer .narrow > p:last-child { margin-bottom: 0; }
   .bar-legend:empty { display: none; }
   .ticks span:nth-child(2), .ticks span:nth-child(4) { display: none; }
 }
+
+/* short source / split notes that replace the long paper captions */
+.figure figcaption.fig-note, p.fig-note { font-size: 0.85rem; color: var(--ink-faint); max-width: none; margin: 0.8rem 0 0; }
+p.fig-note { margin-top: 0.9rem; }
+
+/* Table 4 behind a toggle */
+.more-ablations { margin-top: 2.5rem; }
+.more-ablations > summary {
+  display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none;
+  font-weight: 700; color: var(--navy); padding: 0.5rem 1rem; border: 1px solid var(--rule); border-radius: 999px; background: #fff;
+}
+.more-ablations > summary::-webkit-details-marker { display: none; }
+.more-ablations > summary::before { content: ""; width: 0.45rem; height: 0.45rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 0.15s; }
+.more-ablations[open] > summary::before { transform: rotate(45deg); }
+.more-ablations > summary:hover { border-color: var(--blue); }
+.more-ablations > summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.more-ablations > .figure { margin-top: 1.5rem; }
+
+/* Limitations as a short list */
+.limits { margin: 0; padding-left: 1.2rem; }
+.limits li + li { margin-top: 0.6rem; }

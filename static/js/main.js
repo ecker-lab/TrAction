@@ -59,7 +59,7 @@
       note: document.getElementById("viewer-note").innerHTML
     },
     bottle: {
-      note: '<span class="label">Figure 6:</span> <strong>Last-layer [cls] attention overlay over all heads.</strong> Different heads focus on different trajectories. Heads 1 and 3 focus on the trajectories covering the bottle cap, whereas heads 2 and 4 focus on the hand movement either directly through trajectories on the hand or through background trajectories which get occluded.'
+      note: '<span class="label">Figure 6:</span> <strong>Last-layer [cls] attention overlay over all heads.</strong> Different heads focus on different trajectories.'
     }
   };
 

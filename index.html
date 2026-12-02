@@ -161,7 +161,6 @@
         <div class="scroll-x">
         <img src="static/images/overview.svg" width="1740" height="666" alt="TrAction pipeline. A: CoTracker3 tracks points through the video and Video Depth Anything adds depth, giving 2.5D trajectories. B: each trajectory is flattened and embedded by an MLP into one token; with a cls token, the tokens pass through N self-attention layers and a linear head predicts the action class. C: for pretraining, an encoder sees the unmasked trajectories and a decoder reconstructs the masked ones with an MAE loss.">
         </div>
-        <figcaption><span class="label">Figure 2:</span> <strong>Trajectories for action recognition (TrAction) overview.</strong> We extract 2.5D trajectories using CoTracker3 and Video Depth Anything (A). Our trajectory transformer encodes each trajectory as a single token (B). Our model is pretrained with a self-supervised masked autoencoding objective (C) before being finetuned for action recognition.</figcaption>
       </figure>
 
       <ol class="steps">
@@ -278,7 +277,7 @@
                 </tbody>
               </table>
             </div>
-            <p class="subcaption">(a) <strong>Best and worst performing classes for trajectories only.</strong> Trajectories perform well on motion-only classes, but struggle when appearance information is needed.</p>
+            <p class="subcaption">(a) <strong>Best and worst performing classes for trajectories only.</strong></p>
           </div>
           <div>
             <div class="bar-legend"><span><i class="sw sw-base"></i>Vision model</span><span><i class="sw sw-gain"></i>+ Trajectories</span></div>
@@ -311,17 +310,17 @@
                 </tbody>
               </table>
             </div>
-            <p class="subcaption">(b) <strong>Largest performance gains when combining vision models with trajectories.</strong> Performance improvements over the vision model base are visualized as green bars on top.</p>
+            <p class="subcaption">(b) <strong>Largest performance gains when combining vision models with trajectories.</strong></p>
           </div>
         </div>
-        <figcaption><span class="label">Figure 3:</span> <strong>Class-wise performance on SSv2.</strong> (a) The trajectory-only model performs well on actions involving camera motion as well as directional classes. (b) Fusing both DINOv2 and V-JEPA 2 with our trajectory model leads to substantial gains. Classes with fewer than 25 samples are excluded and class labels are shortened.</figcaption>
+        <figcaption class="fig-note">Classes with fewer than 25 samples are excluded; labels are shortened.</figcaption>
       </figure>
     </section>
 
     <!-- Attention -->
     <section class="section" id="attention">
       <h2>Our model exhibits sensible attention patterns</h2>
-      <p class="narrow">The visualized head is highly selective: 90% of its attention falls on 5% of trajectories, clustered on the manipulated object rather than the moving hand or arm and tracking the object across frames. The remaining heads attend to different regions and motions. This qualitative view is illustrative; we do not draw quantitative claims from it.</p>
+      <p class="narrow">The visualized head is highly selective: 90% of its attention falls on 5% of trajectories, clustered on the manipulated object rather than the moving hand or arm and tracking the object across frames. The remaining heads attend to different regions and motions.</p>
 
       <div class="viewer-controls">
         <div class="seg" role="group" aria-label="Example clip">
@@ -340,7 +339,7 @@
         <div class="scroll-x">
         <img class="viewer-img" id="viewer-img" src="static/images/attention_example1.webp" width="2284" height="355" alt="Four frames of a 'moving X closer to Y' clip. The 25 trajectories with the highest [cls] attention cluster on the manipulated object.">
         </div>
-        <figcaption class="viewer-note" id="viewer-note" aria-live="polite"><span class="label">Figure 4:</span> <strong>Last-layer [cls] attention overlay.</strong> Top-25 trajectories from one of four heads on a <em>moving X closer to Y</em> sequence. Color encodes attention weight, size scales with weight, alpha with trajectory visibility. The visualized head concentrates on the manipulated object; other heads attend to different regions and motions.</figcaption>
+        <figcaption class="viewer-note" id="viewer-note" aria-live="polite"><span class="label">Figure 4:</span> <strong>Last-layer [cls] attention overlay.</strong> Top-25 trajectories from one of four heads on a <em>moving X closer to Y</em> sequence.</figcaption>
       </figure>
     </section>
 
@@ -367,7 +366,6 @@
                 </tbody>
               </table>
             </div>
-            <p class="subcaption">(a) <strong>Appearance-invariance.</strong> On IARD, identity is highly recoverable from RGB-pretrained features, whereas our trajectory model is, by design, considerably less sensitive to appearance. Baseline results are taken from DisMo; DINOv2 is evaluated by us.</p>
           </div>
           <div>
             <h3 class="pair-title">Trajectories contain strong time-aware motion information</h3>
@@ -385,10 +383,9 @@
                 </tbody>
               </table>
             </div>
-            <p class="subcaption">(b) <strong>Time-reversal sensitivity.</strong> On Chirality in Action (SSv2 split), our model distinguishes forward from reverse actions better than large pretrained image and video models. Baseline results are taken from Chirality in Action.</p>
           </div>
         </div>
-        <figcaption><span class="label">Table 2:</span> <strong>Structural properties of the point trajectories as a modality.</strong></figcaption>
+        <figcaption class="fig-note">Baseline results from DisMo and Chirality in Action; DINOv2 on IARD evaluated by us.</figcaption>
       </figure>
     </section>
 
@@ -399,7 +396,6 @@
       <div class="pair ablation-top rows-2">
         <figure class="figure">
           <img class="chart-img" src="static/images/ablation_frames_trajectories.svg" width="957" height="556" alt="Two line charts of SSv2 top-1 accuracy. Left: accuracy rises with the number of frames and saturates beyond 16; 2.5D trajectories stay well above 2D at every frame count. Right: accuracy grows with the number of trajectories, with small gains beyond 512.">
-          <figcaption><span class="label">Figure 5:</span> <strong>Effect of frames and trajectories on SSv2.</strong> Performance increases with more frames and saturates beyond 16. Increasing the number of trajectories helps consistently but gains are small beyond 512 trajectories. Results are reported on the SSv2 validation split.</figcaption>
         </figure>
         <figure class="figure">
           <div class="table-wrap" style="margin-top:0">
@@ -415,9 +411,9 @@
               </tbody>
             </table>
           </div>
-          <figcaption><span class="label">Table 3:</span> <strong>Comparison of trajectories (Ours) and optical flow (I3D) as complementary input to vision models.</strong> Trajectories excel on the motion-heavy SSv2 dataset and perform close to optical flow on EK100, despite being 5× smaller. Results are reported on the SSv2 and EK100 validation splits.</figcaption>
         </figure>
       </div>
+      <p class="fig-note">Results on the validation splits.</p>
 
       <div class="pair ablation-text">
         <div>
@@ -430,7 +426,8 @@
         </div>
       </div>
 
-      <h3>Design choices</h3>
+      <details class="more-ablations">
+        <summary>Show all ablations</summary>
       <figure class="figure figure-wide">
         <figcaption class="caption-top"><span class="label">Table 4:</span> <strong>Ablation experiments.</strong> All models share the same backbone and training schedule. The default choice for our model is highlighted in gray <span class="swatch" aria-label="gray"></span>. Ablations (c)–(f) are performed without pretraining to rule out any influence of the pretraining strategy. Results are on the validation sets.</figcaption>
         <div class="ablation-grid">
@@ -505,15 +502,18 @@
           </div>
         </div>
       </figure>
+      </details>
     </section>
 
     <!-- Limitations (paper Section 5.4) -->
     <section class="section panel" id="limitations">
       <h2>Limitations</h2>
       <div class="narrow">
-        <p>Our approach relies on frozen, pretrained point trackers and depth estimation models, whose failure modes and biases propagate downstream. In particular, point trackers degrade under rapid camera motion, motion blur, and abrupt scene cuts. While our trajectory model itself is lightweight, the extractors operate on dense video, making extraction computationally expensive. This is a one-time cost that is amortized over many training runs by caching the compact trajectories.</p>
-        <p>The trajectory representation has limitations of its own. First, it is not fully appearance-free: trajectories still encode object shape and body proportions to some extent, as the above-chance identity accuracy on IARD shows. Second, because query points are sampled uniformly at random, small but action-relevant regions, such as fingers or small objects, may be covered by only a few trajectories.</p>
-        <p>Our evaluation setting is also restricted. Since we use an offline point tracker and sample trajectories over the full clip, the method does not support online processing. Moreover, we evaluate only on trimmed clips with a fixed number of frames, leaving long videos and temporal action localization unexplored. Lastly, motion trajectories are only beneficial when motion is informative for the task. On benchmarks dominated by static scene appearance (e.g., Kinetics-400), trajectories alone perform considerably worse than appearance-based models.</p>
+        <ul class="limits">
+          <li><strong>Depends on off-the-shelf extractors.</strong> Tracker and depth errors (fast camera motion, blur, scene cuts) propagate to our model, and extraction on dense video is costly, though done once and cached.</li>
+          <li><strong>Not fully appearance-free, and sparse.</strong> Trajectories still encode shape and body proportions, and random sampling can leave small but relevant regions, such as fingers, with few trajectories.</li>
+          <li><strong>Limited scope.</strong> Offline tracking rules out online use, we evaluate only trimmed clips, and on appearance-dominated benchmarks such as Kinetics-400 trajectories alone fall well behind RGB models.</li>
+        </ul>
       </div>
     </section>
 
